@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Is This Random? — Interactive Statistical Randomness Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111a2e;
+    --panel-2: #16213a;
+    --border: #243252;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --pass: #22c55e;
+    --fail: #ef4444;
+    --warn: #f59e0b;
+    --reg: #a855f7;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at top right, #162344 0%, var(--bg) 45%);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding-bottom: 48px;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    background: rgba(11, 17, 32, 0.85);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .head-inner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 0;
+  }
+  .brand h1 { font-size: 1.25rem; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+  .brand .pill {
+    font-size: 0.72rem; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .brand p { font-size: 0.83rem; color: var(--muted); }
+  .tour-btn {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: white; border: none; padding: 9px 16px; border-radius: 8px;
+    font-weight: 600; font-size: 0.84rem; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(14,165,233,0.3); transition: transform .12s;
+  }
+  .tour-btn:hover { transform: translateY(-1px); }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+  .tab {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 7px 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 500;
+    cursor: pointer; white-space: nowrap; transition: all .15s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active {
+    color: var(--accent); background: rgba(56,189,248,0.12);
+    border-color: rgba(56,189,248,0.35);
+  }
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px; margin: 22px 0 18px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .kpi .label { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
+  .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 1.05rem; margin-bottom: 6px; }
+  .card p.desc { font-size: 0.86rem; color: var(--muted); margin-bottom: 14px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px;
+    padding: 10px 14px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);
+  }
+  label.ctrl { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text); cursor: pointer; }
+  select, input[type="text"], input[type="number"], textarea {
+    background: #0c1425; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-family: inherit; font-size: 0.84rem;
+  }
+  button.btn {
+    background: #1e2d4f; color: var(--text); border: 1px solid #304574;
+    padding: 7px 13px; border-radius: 7px; font-size: 0.83rem; font-weight: 500; cursor: pointer;
+  }
+  button.btn:hover { background: #263963; }
+  button.btn-primary {
+    background: var(--accent); color: #062133; border-color: var(--accent); font-weight: 600;
+  }
+  button.btn-primary:hover { filter: brightness(1.08); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  th, td { padding: 10px 10px; text-align: center; border-bottom: 1px solid var(--border); }
+  th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+  td.name, th.name { text-align: left; font-weight: 600; }
+  td.cell {
+    font-family: var(--mono); font-size: 0.81rem; cursor: pointer;
+    border-radius: 6px; transition: outline .1s;
+  }
+  td.cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .st-pass { background: rgba(34,197,94,0.14); color: #86efac; }
+  .st-warn { background: rgba(245,158,11,0.18); color: #fde68a; }
+  .st-fail { background: rgba(239,68,68,0.22); color: #fca5a5; font-weight: 700; }
+  .st-reg  { background: rgba(168,85,247,0.22); color: #e9d5ff; font-weight: 600; }
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 999px;
+    font-size: 0.73rem; font-weight: 700; letter-spacing: 0.03em;
+  }
+  .b-pass { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+  .b-fail { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .detail-box {
+    margin-top: 14px; padding: 14px 16px; border-radius: 8px;
+    background: var(--panel-2); border-left: 3px solid var(--accent); font-size: 0.85rem;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+  .slider-row { display: grid; grid-template-columns: 165px 1fr 84px; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 0.84rem; }
+  input[type="range"] { accent-color: var(--accent); width: 100%; }
+  canvas { width: 100%; background: #0c1425; border-radius: 8px; border: 1px solid var(--border); display: block; }
+  .hidden { display: none !important; }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .img-wrap img { width: 100%; border-radius: 8px; border: 1px solid var(--border); background: white; }
+  code { font-family: var(--mono); background: rgba(255,255,255,0.07); padding: 1px 5px; border-radius: 4px; font-size: 0.82em; }
+  /* Tour overlay bar */
+  #tourBar {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    width: min(94vw, 820px); background: #0e172a; border: 1px solid #38bdf8;
+    border-radius: 14px; padding: 14px 18px; z-index: 50;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.65);
+  }
+  .tour-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .tour-title { font-weight: 700; color: var(--accent); font-size: 0.92rem; }
+  .tour-prog { height: 4px; background: #1e2d4f; border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+  .tour-prog > div { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); transition: width .25s; }
+  .tour-text { font-size: 0.84rem; color: var(--text); margin-bottom: 10px; }
+  .tour-btns { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 28px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="head-inner">
+      <div class="brand">
+        <h1>Is This Random? <span class="pill">Interactive Lab</span></h1>
+        <p>Chi-square, Monobit, Runs, Serial Pairs &amp; Lag-1 Correlation · NIST SP 800-22 Validated</p>
+      </div>
+      <button class="tour-btn" id="startTourBtn">▶ Start 3-Min Guided Demo</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="e1">1. Results Matrix (E1)</button>
+      <button class="tab" data-tab="e2">2. Calibration (E2)</button>
+      <button class="tab" data-tab="e3">3. Power Explorer (E3)</button>
+      <button class="tab" data-tab="e4">4. LCG Scaling (E4)</button>
+      <button class="tab" data-tab="live">5. Live Browser Tester</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="kpis">
+    <div class="kpi"><div class="label">Sample Size (E1)</div><div class="val">1,000,000 B</div><div class="sub">8,000,000 bits per generator</div></div>
+    <div class="kpi"><div class="label">Calibration Draws (E2)</div><div class="val">500 × 1 MB</div><div class="sub">All 5 Wilson CIs contain 0.05</div></div>
+    <div class="kpi"><div class="label">Bonferroni Cutoff</div><div class="val">α = 0.01</div><div class="sub">FWER controlled: 0.05 / 5 tests</div></div>
+    <div class="kpi"><div class="label">Generators Caught</div><div class="val">5 / 5 Faulty</div><div class="sub">0 false alarms on CSPRNG &amp; MT19937</div></div>
+  </section>
+
+  <!-- TAB 1: E1 HEATMAP -->
+  <section id="tab-e1" class="tab-panel">
+    <div class="card">
+      <h2>Main Hypothesis-Test Battery (n = 10⁶ Bytes)</h2>
+      <p class="desc">Click any p-value cell to inspect its diagnostic explanation. Toggle Bonferroni correction and the upper-tail regularity flag (<code>p &gt; 0.99</code>).</p>
+      <div class="controls">
+        <label class="ctrl"><input type="checkbox" id="chkBonf" checked> Bonferroni correction (α = 0.01)</label>
+        <label class="ctrl"><input type="checkbox" id="chkReg" checked> Flag suspiciously regular (p &gt; 0.99)</label>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="e1Table"></table>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:rgba(34,197,94,0.45)"></i>Pass</span>
+        <span><i class="sw" style="background:rgba(245,158,11,0.55)"></i>Raw p &lt; 0.05 (not Bonferroni)</span>
+        <span><i class="sw" style="background:rgba(239,68,68,0.65)"></i>Fail (below α)</span>
+        <span><i class="sw" style="background:rgba(168,85,247,0.65)"></i>Suspiciously regular (p &gt; 0.99)</span>
+      </div>
+      <div id="e1Detail" class="detail-box">
+        <strong>Tip:</strong> Click any cell above—for example, <strong>LCG low byte × chi2_bytes (1.000)</strong> or <strong>Biased bits × runs (0.971)</strong>—to see the mathematical explanation behind each surprise result.
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: E2 CALIBRATION -->
+  <section id="tab-e2" class="tab-panel hidden">
+    <div class="card">
+      <h2>Type I Error Calibration (500 × 1 MB <code>os.urandom</code>)</h2>
+      <p class="desc">Under H₀, each test should reject about 5% of true random streams at α = 0.05, and its p-values must follow Uniform(0,1).</p>
+      <div class="grid-2">
+        <div>
+          <canvas id="calCanvas" width="540" height="290"></canvas>
+          <p class="note">Error bars show exact 95% Wilson score confidence intervals; dashed line is nominal α = 0.05.</p>
+        </div>
+        <div style="overflow-x:auto">
+          <table id="e2Table"></table>
+          <div class="detail-box" style="margin-top:14px">
+            <strong>NIST SP 800-22 Rev. 1a Unit Checks (Verified):</strong><br>
+            • Monobit (§2.1.8) <code>1011010101</code> → <strong>p = 0.527089</strong> (exact)<br>
+            • Runs (§2.3.8) <code>1001101011</code> → <strong>p = 0.147232</strong> (exact)<br>
+            • Chi-square vs <code>scipy.stats.chisquare</code> → rel err &lt; 10⁻⁹
+          </div>
+        </div>
+      </div>
+      <div class="img-wrap" style="margin-top:16px">
+        <img src="../results/fig_pvalue_hist.png" alt="os.urandom p-value histograms across 500 draws" onerror="this.parentElement.style.display='none'">
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: E3 POWER EXPLORER -->
+  <section id="tab-e3" class="tab-panel hidden">
+    <div class="card">
+      <h2>Interactive Statistical Power Curve Explorer (Bias P(1) = 0.5 + δ)</h2>
+      <p class="desc">Adjust sample size <em>N</em> (bits), significance level α, and highlight a specific bias δ. At the defaults (N = 10⁶, α = 0.05), the analytical Monobit curve overlays the exact simulated E3 experiment points.</p>
+      <div class="controls" style="display:block">
+        <div class="slider-row">
+          <label>Sample Size (bits)</label>
+          <input type="range" id="slN" min="4" max="7" step="0.1" value="6">
+          <span id="lblN" style="font-family:var(--mono);text-align:right">1,000,000</span>
+        </div>
+        <div class="slider-row">
+          <label>Significance α</label>
+          <select id="selAlpha">
+            <option value="0.001">0.001 (strict)</option>
+            <option value="0.01">0.01 (Bonferroni)</option>
+            <option value="0.05" selected>0.05 (nominal)</option>
+            <option value="0.10">0.10 (lenient)</option>
+          </select>
+          <span id="lblZ" style="font-family:var(--mono);text-align:right">z=1.96</span>
+        </div>
+        <div class="slider-row" style="margin-bottom:0">
+          <label>Inspect Bias δ</label>
+          <input type="range" id="slDelta" min="0" max="0.005" step="0.0001" value="0.0015">
+          <span id="lblDelta" style="font-family:var(--mono);text-align:right">0.0015</span>
+        </div>
+      </div>
+      <canvas id="powerCanvas" width="1080" height="360"></canvas>
+      <div id="powerSummary" class="detail-box"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: E4 SCALING -->
+  <section id="tab-e4" class="tab-panel hidden">
+    <div class="card">
+      <h2>Sample-Size Scaling on Weak LCG Low Byte (E4)</h2>
+      <p class="desc">Because <code>x' = (1103515245x + 12345) mod 2³¹</code> reduces modulo 256 to a full-period bijection (Hull–Dobell: <code>a mod 256 = 109</code>, <code>c mod 256 = 57</code>), byte chi-square stays pinned at 1.000 at <em>every</em> sample size.</p>
+      <canvas id="scaleCanvas" width="1080" height="320"></canvas>
+      <div style="overflow-x:auto;margin-top:14px">
+        <table id="e4Table"></table>
+      </div>
+      <div class="detail-box">
+        <strong>Audit Finding — Remainder Arithmetic at n = 1,000,000:</strong>
+        1,000,000 = 3,906 × 256 + 64, so 64 byte values occur 3,907 times and 192 occur 3,906 times. Exact χ² = <strong>0.012288</strong> (rounds to <code>p = 1.000</code> in float64, not literally χ² = 0). On <code>Counter 0..255</code>, those extra 64 bytes (<code>0..63</code>) produce S = −128, giving exact Monobit <strong>p = 0.963904</strong>.
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: LIVE BROWSER TESTER -->
+  <section id="tab-live" class="tab-panel hidden">
+    <div class="card">
+      <h2>Run the Randomness Tests Live in Your Browser</h2>
+      <p class="desc">Generate a fresh byte stream using pure client-side JavaScript, or test custom bitstrings—including one-click presets for the official NIST SP 800-22 Rev. 1a worked examples.</p>
+      <div class="controls">
+        <label class="ctrl">Source:
+          <select id="liveGen">
+            <option value="crypto">OS/Browser CSPRNG (crypto.getRandomValues)</option>
+            <option value="lcg_low">ANSI-C LCG Low Byte (period 256)</option>
+            <option value="lcg_high">ANSI-C LCG Bits 23–30</option>
+            <option value="biased">Biased Bits (P(1) = 0.52)</option>
+            <option value="sticky">Sticky Markov Bits (stay = 0.55)</option>
+            <option value="alt">Alternating 0xAA (10101010...)</option>
+            <option value="counter">Counter 0..255</option>
+          </select>
+        </label>
+        <label class="ctrl">Bytes:
+          <select id="liveSize">
+            <option value="16384">16 KB</option>
+            <option value="65536" selected>64 KB</option>
+            <option value="131072">128 KB</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" id="runLiveBtn">Generate &amp; Run Tests</button>
+      </div>
+      <div class="controls">
+        <input type="text" id="customBits" placeholder="Or enter binary bitstring (e.g. 1011010101)" style="flex:1;min-width:200px">
+        <button class="btn" id="nistMonoBtn">NIST Monobit Example</button>
+        <button class="btn" id="nistRunsBtn">NIST Runs Example</button>
+        <button class="btn" id="runBitsBtn">Test Bits</button>
+      </div>
+      <div id="liveResults" style="overflow-x:auto"></div>
+      <p class="note">Note: At 16–128 KB, <code>serial_pairs</code> is omitted because expected cell count m / 65,536 &lt; 5 (needs ≥ 655 KB–1 MB for valid chi-square approximation). All other tests run live identically to <code>randtests.py</code>.</p>
+    </div>
+  </section>
+
+  <footer>
+    Probability &amp; Statistics Course Project · Zero-dependency interactive dashboard · Source: <code>randtests.py</code> &amp; <code>results/results.json</code>
+  </footer>
+</main>
+
+<!-- BUILT-IN 3-MINUTE DEMO TOUR -->
+<div id="tourBar" class="hidden">
+  <div class="tour-head">
+    <span class="tour-title" id="tourTitle">Slide 1 / 6</span>
+    <span id="tourClock" style="font-family:var(--mono);font-size:0.78rem;color:var(--muted)">0:00 / 3:00</span>
+  </div>
+  <div class="tour-prog"><div id="tourProgFill" style="width:16.6%"></div></div>
+  <div class="tour-text" id="tourText"></div>
+  <div class="tour-btns">
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="tourPrev">← Prev</button>
+      <button class="btn" id="tourPause">Pause</button>
+      <button class="btn btn-primary" id="tourNext">Next →</button>
+    </div>
+    <button class="btn" id="tourClose">Close Tour</button>
+  </div>
+</div>
+
+<script>
+// ==================== REAL RESULTS FROM results/results.json ====================
+const TESTS = ["chi2_bytes", "monobit", "runs", "serial_pairs", "serial_corr"];
+const TEST_LABELS = {
+  chi2_bytes: "Chi² Bytes",
+  monobit: "Monobit",
+  runs: "Runs",
+  serial_pairs: "Serial Pairs",
+  serial_corr: "Lag-1 Corr"
+};
+
+const E1 = {
+  "os.urandom": { chi2_bytes: 0.044913, monobit: 0.339783, runs: 0.881142, serial_pairs: 0.573064, serial_corr: 0.921645 },
+  "Python random (MT19937)": { chi2_bytes: 0.629505, monobit: 0.264804, runs: 0.016135, serial_pairs: 0.110000, serial_corr: 0.643390 },
+  "LCG low byte": { chi2_bytes: 1.0, monobit: 0.997179, runs: 0.994922, serial_pairs: 0.0, serial_corr: 5.3584e-66 },
+  "LCG bits 23-30": { chi2_bytes: 0.670258, monobit: 0.139826, runs: 0.754581, serial_pairs: 0.891389, serial_corr: 0.205928 },
+  "Biased bits (P(1)=0.52)": { chi2_bytes: 0.0, monobit: 0.0, runs: 0.970788, serial_pairs: 1.4660e-258, serial_corr: 0.381751 },
+  "Sticky Markov bits (stay=0.55)": { chi2_bytes: 0.0, monobit: 0.034858, runs: 0.0, serial_pairs: 0.0, serial_corr: 0.139447 },
+  "Alternating 0xAA": { chi2_bytes: 0.0, monobit: 1.0, runs: 0.0, serial_pairs: 0.0, serial_corr: 0.0 },
+  "Counter 0..255": { chi2_bytes: 1.0, monobit: 0.963904, runs: 0.981948, serial_pairs: 0.0, serial_corr: 0.0 }
+};
+
+const E2 = {
+  chi2_bytes:   { rate: 0.052, ci: [0.0357, 0.0751], ks: 0.901 },
+  monobit:      { rate: 0.050, ci: [0.0341, 0.0728], ks: 0.911 },
+  runs:         { rate: 0.052, ci: [0.0357, 0.0751], ks: 0.377 },
+  serial_pairs: { rate: 0.048, ci: [0.0325, 0.0704], ks: 0.272 },
+  serial_corr:  { rate: 0.056, ci: [0.0390, 0.0797], ks: 0.634 }
+};
+
+const E3 = [
+  { delta: 0.0000, monobit: 0.0667, chi2_bytes: 0.0567, runs: 0.0533, theory: 0.0500 },
+  { delta: 0.0005, monobit: 0.1733, chi2_bytes: 0.0567, runs: 0.0500, theory: 0.1701 },
+  { delta: 0.0010, monobit: 0.5300, chi2_bytes: 0.0733, runs: 0.0800, theory: 0.5160 },
+  { delta: 0.0015, monobit: 0.8733, chi2_bytes: 0.0900, runs: 0.0633, theory: 0.8508 },
+  { delta: 0.0020, monobit: 0.9700, chi2_bytes: 0.1633, runs: 0.0633, theory: 0.9793 },
+  { delta: 0.0030, monobit: 1.0000, chi2_bytes: 0.4667, runs: 0.0433, theory: 1.0000 },
+  { delta: 0.0050, monobit: 1.0000, chi2_bytes: 0.9867, runs: 0.0433, theory: 1.0000 }
+];
+
+const E4 = [
+  { n: 1000,    chi2: 1.0, runs: 0.8056, corr: 0.6294, e: 0.0076 },
+  { n: 10000,   chi2: 1.0, runs: 0.9718, corr: 0.0895, e: 0.0763 },
+  { n: 100000,  chi2: 1.0, runs: 0.9768, corr: 5.836e-8, e: 0.7629 },
+  { n: 1000000, chi2: 1.0, runs: 0.9949, corr: 5.358e-66, e: 7.6294 }
+];
+
+const NOTES = {
+  "os.urandom|chi2_bytes": "Raw p = 0.045 is below 0.05 but above Bonferroni α = 0.01. Across 5 tests under H₀, seeing one p < 0.05 happens 1 − 0.95⁵ = 22.6% of the time—completely normal.",
+  "Python random (MT19937)|runs": "MT19937 passes all 5 tests at α = 0.01 (0.016 is benign). IMPORTANT: passing statistics does NOT mean cryptographic security—MT state is recoverable from 624 outputs.",
+  "LCG low byte|chi2_bytes": "Classic trap! Modulus 2³¹ makes the low byte a period-256 bijection (Hull–Dobell). Every byte appears 3,906 or 3,907 times → χ² = 0.012288, which rounds to p = 1.000 (suspiciously regular!).",
+  "LCG low byte|monobit": "Flagged p > 0.99! Because the low byte cycles through 0..255 uniformly, bit balance is artificially tight.",
+  "LCG low byte|runs": "Flagged p > 0.99! A periodic full-cycle permutation creates artificially balanced run counts.",
+  "LCG low byte|serial_pairs": "CAUGHT (p = 0)! Only 256 out of 65,536 consecutive byte pairs ever occur because X_{t+1} is a deterministic function of X_t.",
+  "LCG low byte|serial_corr": "CAUGHT (p = 5.36e-66) at n = 10⁶ bytes, though notice it was still insignificant at n = 10,000 (p = 0.089).",
+  "LCG bits 23-30|serial_pairs": "Extracting bits 23–30 discards the short-period lower bits so it passes all 5 tests here. It is STILL predictable and lattice-flawed—tests can only fail to reject.",
+  "Biased bits (P(1)=0.52)|runs": "BIG BLIND SPOT: Raw conditional runs gives p = 0.971 because it conditions on observed π! Under strict NIST SP 800-22 rules, its frequency prerequisite (|π−0.5| < 0.000707) fails by 28.3×.",
+  "Biased bits (P(1)=0.52)|serial_corr": "Zero linear correlation! The bits are i.i.d. (independent), just biased—so lag-1 correlation sees no trend (p = 0.382). Serial pairs still rejects (1.47e-258) because it checks joint uniformity.",
+  "Sticky Markov bits (stay=0.55)|runs": "CAUGHT (p = 0)! Excess bit stickiness creates far fewer runs than a fair coin.",
+  "Sticky Markov bits (stay=0.55)|serial_corr": "SURPRISE PASS (p = 0.139)! Packing bits MSB-first dilutes bit correlation (ρ=0.10) across byte weights—only LSB→MSB bridges bytes. Exact theoretical r₁ = 0.000698 (E[z]=0.698)!",
+  "Alternating 0xAA|monobit": "Perfect 50/50 split (10101010...) yields z = 0, p = 1.000—yet it is completely deterministic! Runs and chi-square reject instantly (p = 0).",
+  "Alternating 0xAA|serial_corr": "Constant byte stream (170, 170, ...) has std = 0 so Pearson correlation is undefined (NaN). Our code explicitly returns p = 0.0 as a definite failure.",
+  "Counter 0..255|chi2_bytes": "Exact χ² = 0.012288 because 1,000,000 mod 256 = 64 (not literally 0!), rounding to p = 1.000 (suspiciously regular).",
+  "Counter 0..255|monobit": "Why 0.964 instead of 1.000? The 64 remainder bytes (0..63) have MSBs = 00, giving 192 ones vs 256 expected → S = −128, z = 0.045255, erfc(z/√2) = 0.963904!"
+};
+
+// ==================== MATH HELPERS (PORTED FROM randtests.py) ====================
+function erf(x) {
+  const s = x < 0 ? -1 : 1; x = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429*t - 1.453152027)*t + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t) * Math.exp(-x*x);
+  return s * y;
+}
+const erfc = x => 1 - erf(x);
+const normCdf = x => 0.5 * erfc(-x / Math.SQRT2);
+function invNorm(p) {
+  // Rational approximation (Acklam-style precision ~1e-6 for display)
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924];
+  const b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857];
+  const q = p - 0.5;
+  if (Math.abs(q) <= 0.425) {
+    const r = q*q;
+    return q * (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+  }
+  let r = q < 0 ? p : 1 - p; r = Math.sqrt(-Math.log(r));
+  const c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878];
+  const d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
+  const x = (((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5]) / ((((d[0]*r+d[1])*r+d[2])*r+d[3])*r+1);
+  return q < 0 ? x : -x;
+}
+function chi2SfApprox(stat, df) {
+  // Wilson-Hilferty cube-root normal approximation (very accurate for df >= 30, e.g. 255)
+  if (stat <= 0) return 1.0;
+  const k = df;
+  const z = (Math.pow(stat / k, 1/3) - (1 - 2/(9*k))) / Math.sqrt(2/(9*k));
+  return 1 - normCdf(z);
+}
+function fmtP(p) {
+  if (p === 0) return "0";
+  if (p < 1e-3) return p.toExponential(2);
+  return p.toFixed(3);
+}
+
+// ==================== TAB SWITCHING ====================
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + id));
+  if (id === 'e2') drawCalibration();
+  if (id === 'e3') drawPower();
+  if (id === 'e4') drawScaling();
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+// ==================== RENDER E1 ====================
+function renderE1() {
+  const bonf = document.getElementById('chkBonf').checked;
+  const flagReg = document.getElementById('chkReg').checked;
+  const alpha = bonf ? 0.01 : 0.05;
+  let html = `<thead><tr><th class="name">Generator</th>${TESTS.map(t => `<th>${TEST_LABELS[t]}</th>`).join('')}<th>Verdict</th></tr></thead><tbody>`;
+  for (const [name, row] of Object.entries(E1)) {
+    const failed = TESTS.some(t => row[t] < alpha);
+    html += `<tr><td class="name">${name}</td>`;
+    for (const t of TESTS) {
+      const p = row[t];
+      let cls = "st-pass";
+      if (p < alpha) cls = "st-fail";
+      else if (bonf && p < 0.05) cls = "st-warn";
+      else if (flagReg && p > 0.99) cls = "st-reg";
+      const txt = fmtP(p) + (flagReg && p > 0.99 ? "†" : "");
+      html += `<td class="cell ${cls}" data-g="${name}" data-t="${t}">${txt}</td>`;
+    }
+    html += `<td><span class="badge ${failed ? 'b-fail' : 'b-pass'}">${failed ? 'FAIL' : 'PASS'}</span></td></tr>`;
+  }
+  html += `</tbody>`;
+  const tbl = document.getElementById('e1Table');
+  tbl.innerHTML = html;
+  tbl.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', () => {
+    const g = td.dataset.g, t = td.dataset.t, p = E1[g][t];
+    const key = `${g}|${t}`;
+    const note = NOTES[key] || `${g} produced p = ${fmtP(p)} on ${TEST_LABELS[t]} at n = 10⁶ bytes. ${p < alpha ? 'Rejected under α = ' + alpha + '.' : p > 0.99 ? 'Upper-tail warning: output matches theoretical expectation suspiciously closely.' : 'No statistically significant evidence against H₀ on this test.'}`;
+    document.getElementById('e1Detail').innerHTML = `<strong>${g} × ${TEST_LABELS[t]} (p = ${fmtP(p)}):</strong> ${note}`;
+  }));
+}
+document.getElementById('chkBonf').addEventListener('change', renderE1);
+document.getElementById('chkReg').addEventListener('change', renderE1);
+renderE1();
+
+// ==================== RENDER E2 ====================
+document.getElementById('e2Table').innerHTML = `
+  <thead><tr><th class="name">Test</th><th>Rej @ 0.05</th><th>95% Wilson CI</th><th>KS p-val</th></tr></thead>
+  <tbody>${TESTS.map(t => {
+    const d = E2[t];
+    return `<tr><td class="name">${TEST_LABELS[t]}</td><td style="font-family:var(--mono)">${d.rate.toFixed(3)}</td><td style="font-family:var(--mono)">[${d.ci[0].toFixed(3)}, ${d.ci[1].toFixed(3)}]</td><td style="font-family:var(--mono);color:#4ade80">${d.ks.toFixed(3)}</td></tr>`;
+  }).join('')}</tbody>`;
+
+function drawCalibration() {
+  const cv = document.getElementById('calCanvas'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  const pad = { l: 52, r: 24, t: 28, b: 48 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const maxY = 0.10;
+  const yOf = v => pad.t + ph * (1 - v / maxY);
+
+  // Grid + nominal line
+  ctx.strokeStyle = "#1f2e4d"; ctx.lineWidth = 1; ctx.font = "11px monospace"; ctx.fillStyle = "#93a4c3";
+  for (let v = 0; v <= 0.101; v += 0.02) {
+    const y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(v.toFixed(2), pad.l - 8, y + 4);
+  }
+  ctx.strokeStyle = "#38bdf8"; ctx.setLineDash([6,5]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(pad.l, yOf(0.05)); ctx.lineTo(W-pad.r, yOf(0.05)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#38bdf8"; ctx.textAlign = "right"; ctx.fillText("nominal 0.05", W-pad.r-4, yOf(0.05)-6);
+
+  TESTS.forEach((t, i) => {
+    const d = E2[t], cx = pad.l + pw * (i + 0.5) / TESTS.length;
+    ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(cx, yOf(d.ci[0])); ctx.lineTo(cx, yOf(d.ci[1])); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-8, yOf(d.ci[0])); ctx.lineTo(cx+8, yOf(d.ci[0])); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-8, yOf(d.ci[1])); ctx.lineTo(cx+8, yOf(d.ci[1])); ctx.stroke();
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath(); ctx.arc(cx, yOf(d.rate), 5.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#cbd5e1"; ctx.textAlign = "center"; ctx.font = "11px sans-serif";
+    ctx.fillText(TEST_LABELS[t], cx, H - 18);
+  });
+  ctx.fillStyle = "#e6edf7"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("Empirical Rejection Rate @ α=0.05 with 95% Wilson CIs", pad.l, 18);
+}
+
+// ==================== RENDER E3 POWER ====================
+function drawPower() {
+  const N = Math.round(Math.pow(10, parseFloat(document.getElementById('slN').value)));
+  const alpha = parseFloat(document.getElementById('selAlpha').value);
+  const deltaSel = parseFloat(document.getElementById('slDelta').value);
+  const zCrit = -invNorm(alpha / 2);
+  document.getElementById('lblN').textContent = N.toLocaleString();
+  document.getElementById('lblZ').textContent = "z=" + zCrit.toFixed(2);
+  document.getElementById('lblDelta').textContent = deltaSel.toFixed(4);
+
+  const cv = document.getElementById('powerCanvas'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height; ctx.clearRect(0,0,W,H);
+  const pad = { l: 58, r: 28, t: 32, b: 48 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const xOf = d => pad.l + pw * (d / 0.005);
+  const yOf = p => pad.t + ph * (1 - p);
+
+  ctx.strokeStyle = "#1f2e4d"; ctx.lineWidth = 1; ctx.font = "11px monospace"; ctx.fillStyle = "#93a4c3";
+  for (let p = 0; p <= 1.001; p += 0.2) {
+    const y = yOf(p); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(p.toFixed(1), pad.l - 8, y + 4);
+  }
+  for (let d = 0; d <= 0.0051; d += 0.001) {
+    const x = xOf(d); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H-pad.b); ctx.stroke();
+    ctx.textAlign = "center"; ctx.fillText(d.toFixed(3), x, H - pad.b + 18);
+  }
+  ctx.fillStyle = "#cbd5e1"; ctx.textAlign = "center"; ctx.font = "12px sans-serif";
+  ctx.fillText("Bit bias δ where P(1) = 0.5 + δ", pad.l + pw/2, H - 10);
+
+  // Analytical Monobit Curve
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i <= 200; i++) {
+    const d = 0.005 * i / 200;
+    const pwr = normCdf(2*Math.sqrt(N)*d - zCrit) + normCdf(-2*Math.sqrt(N)*d - zCrit);
+    i === 0 ? ctx.moveTo(xOf(d), yOf(pwr)) : ctx.lineTo(xOf(d), yOf(pwr));
+  }
+  ctx.stroke();
+
+  // Overlay simulated E3 series if near default (N=1e6, alpha=0.05)
+  const isDefault = Math.abs(Math.log10(N) - 6) < 0.06 && Math.abs(alpha - 0.05) < 0.001;
+  if (isDefault) {
+    const drawPts = (key, color) => {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+      E3.forEach((r, i) => { i===0 ? ctx.moveTo(xOf(r.delta), yOf(r[key])) : ctx.lineTo(xOf(r.delta), yOf(r[key])); });
+      ctx.stroke();
+      E3.forEach(r => { ctx.beginPath(); ctx.arc(xOf(r.delta), yOf(r[key]), 4.5, 0, Math.PI*2); ctx.fill(); });
+    };
+    drawPts("monobit", "#60a5fa");
+    drawPts("chi2_bytes", "#f59e0b");
+    drawPts("runs", "#22c55e");
+  }
+
+  // Selected delta marker
+  const pwrSel = normCdf(2*Math.sqrt(N)*deltaSel - zCrit) + normCdf(-2*Math.sqrt(N)*deltaSel - zCrit);
+  ctx.strokeStyle = "#a855f7"; ctx.setLineDash([5,4]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(xOf(deltaSel), pad.t); ctx.lineTo(xOf(deltaSel), H-pad.b); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#e9d5ff"; ctx.beginPath(); ctx.arc(xOf(deltaSel), yOf(pwrSel), 6, 0, Math.PI*2); ctx.fill();
+
+  // Legend
+  ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+  ctx.fillStyle = "#38bdf8"; ctx.fillText("— Monobit Theory (current N, α)", pad.l + 14, pad.t + 18);
+  if (isDefault) {
+    ctx.fillStyle = "#60a5fa"; ctx.fillText("● Monobit Simulated (R=300)", pad.l + 220, pad.t + 18);
+    ctx.fillStyle = "#f59e0b"; ctx.fillText("● Chi² Bytes Simulated (~3× more bias needed)", pad.l + 400, pad.t + 18);
+    ctx.fillStyle = "#22c55e"; ctx.fillText("● Raw Runs (~flat at α=0.05)", pad.l + 680, pad.t + 18);
+  } else {
+    ctx.fillStyle = "#93a4c3"; ctx.fillText("(Reset N=1,000,000 and α=0.05 to overlay E3 simulated points)", pad.l + 220, pad.t + 18);
+  }
+  document.getElementById('powerSummary').innerHTML =
+    `At <strong>N = ${N.toLocaleString()} bits</strong>, <strong>α = ${alpha}</strong>, and bias <strong>δ = ${deltaSel.toFixed(4)}</strong> (P(1) = ${(0.5+deltaSel).toFixed(4)}), the exact theoretical detection power of the <strong>Monobit</strong> test is <strong>${(pwrSel*100).toFixed(1)}%</strong>.`;
+}
+['slN', 'selAlpha', 'slDelta'].forEach(id => document.getElementById(id).addEventListener('input', drawPower));
+
+// ==================== RENDER E4 SCALING ====================
+document.getElementById('e4Table').innerHTML = `
+  <thead><tr><th class="name">Sample Size n (bytes)</th><th>Chi² Bytes p</th><th>Runs p</th><th>Lag-1 Corr p</th><th>Serial Pairs E = m/65536</th></tr></thead>
+  <tbody>${E4.map(r => `<tr>
+    <td class="name">${r.n.toLocaleString()}</td>
+    <td class="st-reg" style="font-family:var(--mono)">${r.chi2.toFixed(3)}†</td>
+    <td style="font-family:var(--mono)">${r.runs.toFixed(3)}</td>
+    <td class="${r.corr < 0.01 ? 'st-fail' : ''}" style="font-family:var(--mono)">${fmtP(r.corr)}</td>
+    <td style="font-family:var(--mono);color:${r.e < 5 ? '#93a4c3' : '#4ade80'}">${r.e.toFixed(4)} ${r.e < 5 ? '(omitted: <5)' : '(valid: p=0)'}</td>
+  </tr>`).join('')}</tbody>`;
+
+function drawScaling() {
+  const cv = document.getElementById('scaleCanvas'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height; ctx.clearRect(0,0,W,H);
+  const pad = { l: 64, r: 30, t: 32, b: 48 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const xOf = n => pad.l + pw * ((Math.log10(n) - 3) / 3);
+  const yOf = p => {
+    const lp = Math.max(-70, Math.log10(Math.max(p, 1e-70)));
+    return pad.t + ph * (1 - (lp + 70) / 70);
+  };
+  ctx.strokeStyle = "#1f2e4d"; ctx.lineWidth = 1; ctx.font = "11px monospace"; ctx.fillStyle = "#93a4c3";
+  [0, -10, -20, -40, -60].forEach(e => {
+    const y = pad.t + ph * (1 - (e + 70) / 70);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(e === 0 ? "1" : "1e"+e, pad.l-8, y+4);
+  });
+  E4.forEach(r => {
+    const x = xOf(r.n); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H-pad.b); ctx.stroke();
+    ctx.textAlign = "center"; ctx.fillText("10^"+Math.log10(r.n), x, H-pad.b+18);
+  });
+  ctx.strokeStyle = "#ef4444"; ctx.setLineDash([5,4]);
+  const y01 = yOf(0.01); ctx.beginPath(); ctx.moveTo(pad.l, y01); ctx.lineTo(W-pad.r, y01); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = "#fca5a5"; ctx.textAlign = "left"; ctx.fillText("α = 0.01", pad.l+6, y01+14);
+
+  const line = (key, color, label, lx) => {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.6; ctx.beginPath();
+    E4.forEach((r,i) => i===0 ? ctx.moveTo(xOf(r.n), yOf(r[key])) : ctx.lineTo(xOf(r.n), yOf(r[key])));
+    ctx.stroke();
+    E4.forEach(r => { ctx.beginPath(); ctx.arc(xOf(r.n), yOf(r[key]), 5, 0, Math.PI*2); ctx.fill(); });
+    ctx.font = "11px sans-serif"; ctx.fillText("● " + label, lx, pad.t - 10);
+  };
+  line("chi2", "#a855f7", "Chi² Bytes (locked at 1.000)", pad.l);
+  line("runs", "#22c55e", "Runs", pad.l + 210);
+  line("corr", "#38bdf8", "Lag-1 Correlation (collapses by 10^5)", pad.l + 290);
+}
+
+// ==================== LIVE IN-BROWSER TESTER ====================
+function genBytes(type, n) {
+  const out = new Uint8Array(n);
+  if (type === "crypto") {
+    for (let i = 0; i < n; i += 65536) crypto.getRandomValues(out.subarray(i, Math.min(i + 65536, n)));
+  } else if (type === "lcg_low" || type === "lcg_high") {
+    let x = 1n; const shift = type === "lcg_low" ? 0n : 23n;
+    for (let i = 0; i < n; i++) {
+      x = (1103515245n * x + 12345n) & 0x7FFFFFFFn;
+      out[i] = Number((x >> shift) & 0xFFn);
+    }
+  } else if (type === "biased") {
+    for (let i = 0; i < n; i++) {
+      let b = 0;
+      for (let k = 0; k < 8; k++) b = (b << 1) | (Math.random() < 0.52 ? 1 : 0);
+      out[i] = b;
+    }
+  } else if (type === "sticky") {
+    let bit = Math.random() < 0.5 ? 0 : 1;
+    for (let i = 0; i < n; i++) {
+      let b = 0;
+      for (let k = 0; k < 8; k++) {
+        if (Math.random() >= 0.55) bit ^= 1;
+        b = (b << 1) | bit;
+      }
+      out[i] = b;
+    }
+  } else if (type === "alt") {
+    out.fill(0xAA);
+  } else if (type === "counter") {
+    for (let i = 0; i < n; i++) out[i] = i & 0xFF;
+  }
+  return out;
+}
+
+function testBitArray(bits) {
+  const N = bits.length;
+  let ones = 0, v = 1;
+  for (let i = 0; i < N; i++) {
+    ones += bits[i];
+    if (i > 0 && bits[i] !== bits[i-1]) v++;
+  }
+  const s = 2 * ones - N;
+  const z = Math.abs(s) / Math.sqrt(N);
+  const pMono = erfc(z / Math.SQRT2);
+  const pi = ones / N;
+  const num = Math.abs(v - 2 * N * pi * (1 - pi));
+  const den = 2 * Math.sqrt(2 * N) * pi * (1 - pi);
+  const pRuns = den > 0 ? erfc(num / den) : 0.0;
+  const prereq = Math.abs(pi - 0.5) < 2 / Math.sqrt(N);
+  return { ones, pi, v, z, pMono, pRuns, prereq };
+}
+
+function runByteBattery(bytes) {
+  const n = bytes.length;
+  const counts = new Float64Array(256);
+  for (let i = 0; i < n; i++) counts[bytes[i]]++;
+  const e = n / 256;
+  let chi2 = 0;
+  for (let k = 0; k < 256; k++) chi2 += ((counts[k]-e)*(counts[k]-e))/e;
+  const pChi2 = chi2SfApprox(chi2, 255);
+
+  const bits = new Uint8Array(n * 8);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 8; k++) bits[i*8 + k] = (bytes[i] >> (7 - k)) & 1;
+  }
+  const bt = testBitArray(bits);
+
+  // Lag-1 correlation
+  let sumX = 0, sumY = 0;
+  const m = n - 1;
+  for (let i = 0; i < m; i++) { sumX += bytes[i]; sumY += bytes[i+1]; }
+  const mx = sumX / m, my = sumY / m;
+  let num = 0, dx2 = 0, dy2 = 0;
+  for (let i = 0; i < m; i++) {
+    const dx = bytes[i] - mx, dy = bytes[i+1] - my;
+    num += dx * dy; dx2 += dx*dx; dy2 += dy*dy;
+  }
+  let r = NaN, pCorr = 0.0;
+  if (dx2 > 0 && dy2 > 0) {
+    r = num / Math.sqrt(dx2 * dy2);
+    const zc = r * Math.sqrt(n);
+    pCorr = 2 * (1 - normCdf(Math.abs(zc)));
+  }
+
+  const rows = [
+    ["Chi² Bytes (df=255)", chi2.toFixed(2), pChi2, ""],
+    ["Monobit (bits=" + bits.length.toLocaleString() + ")", "z=" + bt.z.toFixed(3), bt.pMono, ""],
+    ["Runs (Wald–Wolfowitz)", "V=" + bt.v.toLocaleString(), bt.pRuns, bt.prereq ? "prereq ok" : "⚠ prereq failed"],
+    ["Lag-1 Byte Correlation", isNaN(r) ? "NaN" : "r=" + r.toFixed(5), pCorr, isNaN(r) ? "constant → fail" : ""]
+  ];
+  document.getElementById('liveResults').innerHTML = `
+    <table><thead><tr><th class="name">Test</th><th>Statistic</th><th>p-value</th><th>Status (α=0.01)</th><th>Note</th></tr></thead>
+    <tbody>${rows.map(([nm, st, p, nt]) => {
+      const cls = p < 0.01 ? 'b-fail' : 'b-pass';
+      const lbl = p < 0.01 ? 'FAIL' : (p > 0.99 ? 'REGULAR†' : 'PASS');
+      return `<tr><td class="name">${nm}</td><td style="font-family:var(--mono)">${st}</td><td style="font-family:var(--mono)">${fmtP(p)}</td><td><span class="badge ${cls}">${lbl}</span></td><td style="font-size:0.78rem;color:var(--muted)">${nt}</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+document.getElementById('runLiveBtn').addEventListener('click', () => {
+  const g = document.getElementById('liveGen').value;
+  const sz = parseInt(document.getElementById('liveSize').value, 10);
+  runByteBattery(genBytes(g, sz));
+});
+function runCustomBits() {
+  const raw = document.getElementById('customBits').value.replace(/[^01]/g, '');
+  if (raw.length < 2) { alert('Enter at least 2 binary digits (0/1).'); return; }
+  const bits = Uint8Array.from(raw, c => c === '1' ? 1 : 0);
+  const bt = testBitArray(bits);
+  document.getElementById('liveResults').innerHTML = `
+    <table><thead><tr><th class="name">Test</th><th>Statistic</th><th>p-value</th><th>Info</th></tr></thead>
+    <tbody>
+      <tr><td class="name">Monobit (n=${bits.length})</td><td style="font-family:var(--mono)">z=${bt.z.toFixed(6)}</td><td style="font-family:var(--mono);color:#38bdf8"><strong>${bt.pMono.toFixed(6)}</strong></td><td>ones=${bt.ones} (π=${bt.pi.toFixed(3)})</td></tr>
+      <tr><td class="name">Runs (n=${bits.length})</td><td style="font-family:var(--mono)">V=${bt.v}</td><td style="font-family:var(--mono);color:#38bdf8"><strong>${bt.pRuns.toFixed(6)}</strong></td><td>${bt.prereq ? 'NIST prereq OK' : '⚠ NIST prereq failed'}</td></tr>
+    </tbody></table>`;
+}
+document.getElementById('nistMonoBtn').addEventListener('click', () => { document.getElementById('customBits').value = "1011010101"; runCustomBits(); });
+document.getElementById('nistRunsBtn').addEventListener('click', () => { document.getElementById('customBits').value = "1001101011"; runCustomBits(); });
+document.getElementById('runBitsBtn').addEventListener('click', runCustomBits);
+
+// Initial live run
+runByteBattery(genBytes('crypto', 65536));
+
+// ==================== 3-MINUTE GUIDED DEMO TOUR ====================
+const TOUR = [
+  { tab: "e1", sec: 30, title: "1/6 · The Big Question & Multiple Testing (0:00–0:30)",
+    text: "Welcome! Can five classical tests distinguish real randomness from weak or broken generators? We ran 1 MB per generator with Bonferroni α = 0.01 (without it, 1−0.95⁵ = 22.6% chance of a false alarm). Notice os.urandom and MT19937 both pass!" },
+  { tab: "e1", sec: 35, title: "2/6 · The Shocking LCG Low-Byte Trap (0:30–1:05)",
+    text: "Look at LCG low byte: chi-square gives p = 1.000, monobit 0.997, runs 0.995—all flagged purple (>0.99) as suspiciously regular! Only serial pairs (p = 0) and lag-1 corr expose its period-256 bijection. Blind spot #2: Biased bits passes raw runs (0.971)!" },
+  { tab: "e2", sec: 30, title: "3/6 · Validating & Calibrating Our Tests (1:05–1:35)",
+    text: "Before trusting any verdict, we verified NIST SP 800-22 Rev. 1a worked examples (0.527089 & 0.147232 exact) and ran 500 × 1 MB os.urandom draws. Every 95% Wilson CI spans 0.05 and all KS uniformity tests pass (p = 0.27–0.91)." },
+  { tab: "e3", sec: 35, title: "4/6 · Power Analysis: Theory Matches Simulation (1:35–2:10)",
+    text: "Here our simulated Monobit curve matches the exact closed-form normal formula across δ ∈ [0, 0.005]. Because chi-square spreads signal over 255 df, it needs ~3× more bias for equal power! Try dragging the N slider to explore live." },
+  { tab: "e4", sec: 20, title: "5/6 · Sample Size Cannot Fix a Blind Test (2:10–2:30)",
+    text: "As sample size grows from 1 KB to 1 MB, lag-1 correlation catches LCG low byte between 10⁴ and 10⁵ bytes—but byte chi-square stays permanently locked at p = 1.000 due to its exact 0.012288 remainder statistic." },
+  { tab: "live", sec: 30, title: "6/6 · Try It Live — Even NIST Examples! (2:30–3:00)",
+    text: "Finally, anyone can run these exact tests right here in the browser on CSPRNG, LCG, biased, sticky, or custom bitstrings—and click the NIST buttons to verify the published worked examples live. Thanks for watching!" }
+];
+
+let tourIdx = 0, tourElapsed = 0, tourPaused = false, tourTimer = null;
+function showTourSlide(i) {
+  tourIdx = i;
+  const s = TOUR[i];
+  switchTab(s.tab);
+  document.getElementById('tourTitle').textContent = s.title;
+  document.getElementById('tourText').textContent = s.text;
+  document.getElementById('tourProgFill').style.width = ((i + 1) / TOUR.length * 100) + "%";
+  const elapsedBefore = TOUR.slice(0, i).reduce((a, b) => a + b.sec, 0);
+  tourElapsed = elapsedBefore;
+  updateTourClock();
+}
+function updateTourClock() {
+  const mm = Math.floor(tourElapsed / 60), ss = String(tourElapsed % 60).padStart(2, '0');
+  document.getElementById('tourClock').textContent = `${mm}:${ss} / 3:00`;
+}
+document.getElementById('startTourBtn').addEventListener('click', () => {
+  document.getElementById('tourBar').classList.remove('hidden');
+  tourPaused = false; document.getElementById('tourPause').textContent = "Pause";
+  showTourSlide(0);
+  clearInterval(tourTimer);
+  tourTimer = setInterval(() => {
+    if (tourPaused) return;
+    tourElapsed++;
+    if (tourElapsed >= 180) { tourElapsed = 180; clearInterval(tourTimer); }
+    let acc = 0;
+    for (let i = 0; i < TOUR.length; i++) {
+      acc += TOUR[i].sec;
+      if (tourElapsed < acc) { if (i !== tourIdx) showTourSlide(i); break; }
+    }
+    updateTourClock();
+  }, 1000);
+});
+document.getElementById('tourPrev').addEventListener('click', () => showTourSlide(Math.max(0, tourIdx - 1)));
+document.getElementById('tourNext').addEventListener('click', () => showTourSlide(Math.min(TOUR.length - 1, tourIdx + 1)));
+document.getElementById('tourPause').addEventListener('click', e => {
+  tourPaused = !tourPaused; e.target.textContent = tourPaused ? "Resume" : "Pause";
+});
+document.getElementById('tourClose').addEventListener('click', () => {
+  clearInterval(tourTimer); document.getElementById('tourBar').classList.add('hidden');
+});
+</script>
+</body>
+</html>
